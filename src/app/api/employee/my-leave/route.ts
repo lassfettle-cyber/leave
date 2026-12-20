@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { prepareLeaveYear } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -35,13 +36,12 @@ export async function GET(request: NextRequest) {
 
     const leaveRequests = result.rows
 
-    // Get user's leave balance
-    const currentYear = new Date().getFullYear()
+    const leaveYear = await prepareLeaveYear()
     const balanceResult = await db.query(`
       SELECT days_allocated, days_used
       FROM leave_balances
       WHERE user_id = $1 AND year = $2
-    `, [decoded.userId, currentYear])
+    `, [decoded.userId, leaveYear])
 
     const balance = balanceResult.rows[0] || { days_allocated: 0, days_used: 0 }
     const remainingDays = balance.days_allocated - balance.days_used

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { getLeaveYear, yearFromDateValue } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -47,6 +48,11 @@ export async function POST(request: NextRequest) {
 
     if (!date || !name) {
       return NextResponse.json({ error: 'holiday_date and name are required' }, { status: 400 })
+    }
+
+    const leaveYear = await getLeaveYear()
+    if (yearFromDateValue(date) !== leaveYear) {
+      return NextResponse.json({ error: `Holidays must fall in the leave year ${leaveYear}` }, { status: 400 })
     }
 
     const insert = await db.query(

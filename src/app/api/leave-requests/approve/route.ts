@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { yearFromDateValue } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -81,14 +82,13 @@ export async function POST(request: NextRequest) {
         WHERE id = $3
       `, [decoded.userId, adminNotes || null, requestId])
 
-      // Update the user's leave balance
-      const currentYear = new Date().getFullYear()
+      const leaveYear = yearFromDateValue(leaveRequest.start_date) || new Date().getFullYear()
       await db.query(`
         UPDATE leave_balances
         SET days_used = days_used + $1,
             updated_at = NOW()
         WHERE user_id = $2 AND year = $3
-      `, [leaveRequest.days, leaveRequest.user_id, currentYear])
+      `, [leaveRequest.days, leaveRequest.user_id, leaveYear])
 
       // Commit transaction
       await db.query('COMMIT')

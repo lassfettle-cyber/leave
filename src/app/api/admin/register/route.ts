@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { profileService } from '@/lib/database'
 import type { Profile } from '@/types/database'
+import { getLeaveYear, leaveCycleStart } from '@/lib/leaveYear'
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,6 +43,8 @@ export async function POST(request: NextRequest) {
     // Hash password
     const passwordHash = await bcrypt.hash(password, 12)
 
+    const leaveYear = await getLeaveYear()
+
     // Create profile with auth data
     const result = await db.query(
       `INSERT INTO profiles (first_name, other_names, last_name, phone, email, password_hash, role, leave_cycle_start)
@@ -55,7 +58,7 @@ export async function POST(request: NextRequest) {
         email,
         passwordHash,
         'admin',
-        '2026-01-01' // All employees have same leave cycle: Jan 1 - Dec 31, 2026
+        leaveCycleStart(leaveYear)
       ]
     )
 

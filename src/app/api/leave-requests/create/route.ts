@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { prepareLeaveYear, yearFromDateValue } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -59,23 +60,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Enforce 2026 calendar year only
-    const startYear = start.getFullYear()
-    const endYear = end.getFullYear()
-    if (startYear !== 2026 || endYear !== 2026) {
+    const leaveYear = await prepareLeaveYear()
+    const startYear = yearFromDateValue(startDate)
+    const endYear = yearFromDateValue(endDate)
+    if (startYear !== leaveYear || endYear !== leaveYear) {
       return NextResponse.json(
-        { error: 'Leave requests are only allowed for the year 2026' },
+        { error: `Leave requests are only allowed for the year ${leaveYear}` },
         { status: 400 }
       )
     }
 
     // Check if user has enough leave balance first (needed for minimum days validation)
-    const currentYear = new Date().getFullYear()
     const balanceResult = await db.query(`
       SELECT days_allocated, days_used
       FROM leave_balances
       WHERE user_id = $1 AND year = $2
-    `, [decoded.userId, currentYear])
+    `, [decoded.userId, leaveYear])
 
     if (balanceResult.rows.length === 0) {
       return NextResponse.json(

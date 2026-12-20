@@ -79,8 +79,11 @@ export default function LeaveCalendar({ viewType }: LeaveCalendarProps) {
   const [leaveBlocks, setLeaveBlocks] = useState<LeaveBlock[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  // Initialize to 2026
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 0, 1))
+  const [leaveYear, setLeaveYear] = useState(2027)
+  const [currentDate, setCurrentDate] = useState(() => {
+    const today = new Date()
+    return today.getFullYear() === 2027 ? today : new Date(2027, 0, 1)
+  })
   const [excludedWeekdays, setExcludedWeekdays] = useState<number[]>([])
   const [holidaysByDate, setHolidaysByDate] = useState<Record<string, string>>({})
   const holidaySet = useMemo(() => new Set(Object.keys(holidaysByDate)), [holidaysByDate])
@@ -136,6 +139,12 @@ export default function LeaveCalendar({ viewType }: LeaveCalendarProps) {
         })
         const data = await res.json()
         if (res.ok && data.success) {
+          const year = data.settings?.leave_year || 2027
+          setLeaveYear(year)
+          setCurrentDate(() => {
+            const today = new Date()
+            return today.getFullYear() === year ? today : new Date(year, 0, 1)
+          })
           setExcludedWeekdays(data.settings?.excluded_weekdays || [])
           const byDate: Record<string, string> = {}
           ;(data.holidays || []).forEach((h: any) => { byDate[h.holiday_date] = h.name })
@@ -217,13 +226,12 @@ export default function LeaveCalendar({ viewType }: LeaveCalendarProps) {
       newDate.setMonth(currentDate.getMonth() + (direction === 'next' ? 1 : -1))
     }
 
-    // Limit to 2026 only
-    if (newDate.getFullYear() < 2026) {
-      newDate.setFullYear(2026)
+    if (newDate.getFullYear() < leaveYear) {
+      newDate.setFullYear(leaveYear)
       newDate.setMonth(0)
       newDate.setDate(1)
-    } else if (newDate.getFullYear() > 2026) {
-      newDate.setFullYear(2026)
+    } else if (newDate.getFullYear() > leaveYear) {
+      newDate.setFullYear(leaveYear)
       newDate.setMonth(11)
       newDate.setDate(31)
     }

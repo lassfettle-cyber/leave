@@ -13,6 +13,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [leaveYear, setLeaveYear] = useState(2027)
 
   const [formData, setFormData] = useState({
     first_name: '',
@@ -47,6 +48,13 @@ export default function ProfilePage() {
         phone: profileData.phone,
         leave_cycle_start: profileData.leave_cycle_start.split('T')[0] // Format date for input
       })
+      const settingsRes = await fetch('/api/settings/leave')
+      if (settingsRes.ok) {
+        const settingsData = await settingsRes.json()
+        if (settingsData.success) {
+          setLeaveYear(settingsData.settings?.leave_year || 2027)
+        }
+      }
     } catch (error) {
       console.error('Error loading profile:', error)
       setError('Failed to load profile')
@@ -331,12 +339,12 @@ export default function ProfilePage() {
                 type="date"
                 id="leave_cycle_start"
                 name="leave_cycle_start"
-                value="2026-01-01"
+                value={`${leaveYear}-01-01`}
                 disabled
                 readOnly
                 className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
               />
-              <p className="text-xs text-gray-500 mt-1">All employees: Jan 1, 2026 - Dec 31, 2026</p>
+              <p className="text-xs text-gray-500 mt-1">All employees: Jan 1, {leaveYear} - Dec 31, {leaveYear}</p>
             </div>
           </div>
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { v4 as uuidv4 } from 'uuid'
+import { leaveCycleStart, prepareLeaveYear } from '@/lib/leaveYear'
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,8 +59,8 @@ export async function POST(request: NextRequest) {
     // Generate user ID
     const userId = uuidv4()
 
-    // Set leave cycle start date (Jan 1, 2026 - all employees have same cycle)
-    const leaveCycleStart = '2026-01-01'
+    const leaveYear = await prepareLeaveYear()
+    const cycleStart = leaveCycleStart(leaveYear)
 
     // Begin transaction
     await db.query('BEGIN')
@@ -79,15 +80,13 @@ export async function POST(request: NextRequest) {
         passwordHash,
         invite.role,
         invite.position,
-        leaveCycleStart
+        cycleStart
       ])
 
-      // Create leave balance for the user
-      const currentYear = new Date().getFullYear()
       await db.query(`
         INSERT INTO leave_balances (user_id, year, days_allocated, days_used)
         VALUES ($1, $2, $3, 0)
-      `, [userId, currentYear, invite.days_allocated])
+      `, [userId, leaveYear, invite.days_allocated])
 
       // Mark the invite as used
       await db.query(`

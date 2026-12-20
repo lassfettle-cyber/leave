@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { prepareLeaveYear } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     // Verify JWT token
     const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; email: string }
     
-    // Get employee leave balance and stats
+    const leaveYear = await prepareLeaveYear()
     const result = await db.query(`
       SELECT 
         lb.days_allocated,
@@ -39,14 +40,20 @@ export async function GET(request: NextRequest) {
             AND lr.start_date >= CURRENT_DATE
         ) as upcoming_leave
       FROM leave_balances lb
-      WHERE lb.user_id = $1
-    `, [decoded.userId])
+      WHERE lb.user_id = $1 AND lb.year = $2
+    `, [decoded.userId, leaveYear])
 
     if (result.rows.length === 0) {
-      return NextResponse.json(
-        { error: 'Leave balance not found' },
-        { status: 404 }
-      )
+      return NextResponse.json({
+        success: true,
+        data: {
+          daysAllocated: 0,
+          daysUsed: 0,
+          daysRemaining: 0,
+          pendingRequests: 0,
+          upcomingLeave: 0
+        }
+      })
     }
 
     const balance = result.rows[0]

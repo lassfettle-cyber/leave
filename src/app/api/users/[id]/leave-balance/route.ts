@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { getLeaveYear, prepareLeaveYear } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -26,7 +27,7 @@ export async function GET(
     }
 
     const { id } = await params
-    const year = new Date().getFullYear()
+    const year = await prepareLeaveYear()
 
     console.log(`GET /api/users/${id}/leave-balance: Fetching for year ${year}`)
 
@@ -97,7 +98,7 @@ export async function POST(
 
     const { id } = await params
     const body = await request.json()
-    const year: number = body.year || new Date().getFullYear()
+    const year: number = body.year || await getLeaveYear()
     const daysAllocated: number = body.daysAllocated
 
     if (typeof daysAllocated !== 'number' || daysAllocated < 0) {

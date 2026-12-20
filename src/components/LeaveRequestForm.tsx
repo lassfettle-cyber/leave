@@ -20,6 +20,7 @@ export default function LeaveRequestForm({ onSuccess, onCancel }: LeaveRequestFo
   const [excludedWeekdays, setExcludedWeekdays] = useState<number[]>([])
   const [holidays, setHolidays] = useState<Array<{ holiday_date: string; name: string }>>([])
   const [disabledDates, setDisabledDates] = useState<Set<string>>(new Set())
+  const [leaveYear, setLeaveYear] = useState(2027)
 
   // Load settings and user's existing leave to build disabled calendar dates
   useEffect(() => {
@@ -37,6 +38,7 @@ export default function LeaveRequestForm({ onSuccess, onCancel }: LeaveRequestFo
         if (resSettings.ok && dataSettings.success) {
           setExcludedWeekdays(dataSettings.settings?.excluded_weekdays || [])
           setHolidays(dataSettings.holidays || [])
+          setLeaveYear(dataSettings.settings?.leave_year || 2027)
         }
         const disabled = new Set<string>()
 
@@ -211,6 +213,7 @@ export default function LeaveRequestForm({ onSuccess, onCancel }: LeaveRequestFo
                 onChange={(s, e) => setFormData(prev => ({ ...prev, startDate: s || '', endDate: e || '' }))}
                 disabledDates={disabledDates}
                 minDate={new Date().toISOString().split('T')[0]}
+                leaveYear={leaveYear}
               />
             </div>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { getLeaveYear } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -38,26 +39,25 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Get all approved leave requests for 2026 with position info
-    // Exclude the specified user if provided
+    const leaveYear = await getLeaveYear()
     const query = userId
       ? `SELECT lr.start_date, lr.end_date, p.position
          FROM leave_requests lr
          JOIN profiles p ON lr.user_id = p.id
          WHERE lr.status = 'approved'
            AND lr.user_id != $1
-           AND EXTRACT(YEAR FROM lr.start_date) = 2026
+           AND EXTRACT(YEAR FROM lr.start_date) = $2
            AND p.position IS NOT NULL`
       : `SELECT lr.start_date, lr.end_date, p.position
          FROM leave_requests lr
          JOIN profiles p ON lr.user_id = p.id
          WHERE lr.status = 'approved'
-           AND EXTRACT(YEAR FROM lr.start_date) = 2026
+           AND EXTRACT(YEAR FROM lr.start_date) = $1
            AND p.position IS NOT NULL`
 
     const result = userId 
-      ? await db.query(query, [userId])
-      : await db.query(query)
+      ? await db.query(query, [userId, leaveYear])
+      : await db.query(query, [leaveYear])
 
     // Build maps of date -> count by position
     const captainCountByDate: Record<string, number> = {}

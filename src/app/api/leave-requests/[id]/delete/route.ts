@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { yearFromDateValue } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -27,7 +28,7 @@ export async function DELETE(
 
     // Get the leave request details before deleting
     const leaveRequestRes = await db.query(
-      'SELECT user_id, days, status FROM leave_requests WHERE id = $1',
+      'SELECT user_id, days, status, start_date FROM leave_requests WHERE id = $1',
       [id]
     )
 
@@ -36,14 +37,14 @@ export async function DELETE(
     }
 
     const leaveRequest = leaveRequestRes.rows[0]
-    const { user_id, days, status } = leaveRequest
+    const { user_id, days, status, start_date } = leaveRequest
 
     // If the leave request was approved, we need to restore the days to the user's balance
     if (status === 'approved') {
-      const currentYear = new Date().getFullYear()
+      const leaveYear = yearFromDateValue(start_date) || new Date().getFullYear()
       await db.query(
         'UPDATE leave_balances SET days_used = days_used - $1, updated_at = NOW() WHERE user_id = $2 AND year = $3',
-        [days, user_id, currentYear]
+        [days, user_id, leaveYear]
       )
     }
 

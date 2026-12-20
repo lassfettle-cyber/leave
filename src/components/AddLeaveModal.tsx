@@ -47,6 +47,7 @@ export default function AddLeaveModal({ onSuccess, onCancel }: AddLeaveModalProp
   const [holidays, setHolidays] = useState<Array<{ holiday_date: string; name: string }>>([])
   const [disabledDates, setDisabledDates] = useState<Set<string>>(new Set())
   const [positionCapacityDates, setPositionCapacityDates] = useState<Set<string>>(new Set())
+  const [leaveYear, setLeaveYear] = useState(2027)
 
   useEffect(() => {
     loadUsersAndSettings()
@@ -88,8 +89,9 @@ export default function AddLeaveModal({ onSuccess, onCancel }: AddLeaveModalProp
       if (settingsRes.ok) {
         const settingsData = await settingsRes.json()
         if (settingsData.success) {
-          setExcludedWeekdays(settingsData.settings.excludedWeekdays || [])
+          setExcludedWeekdays(settingsData.settings.excluded_weekdays || settingsData.settings.excludedWeekdays || [])
           setHolidays(settingsData.holidays || [])
+          setLeaveYear(settingsData.settings.leave_year || 2027)
         }
       }
     } catch (error) {
@@ -135,10 +137,9 @@ export default function AddLeaveModal({ onSuccess, onCancel }: AddLeaveModalProp
       disabled.add(h.holiday_date)
     })
 
-    // Add excluded weekdays for the year 2026
     if (excludedWeekdays.length > 0) {
-      const start = new Date('2026-01-01')
-      const end = new Date('2026-12-31')
+      const start = new Date(`${leaveYear}-01-01`)
+      const end = new Date(`${leaveYear}-12-31`)
       const current = new Date(start)
 
       while (current <= end) {
@@ -155,7 +156,7 @@ export default function AddLeaveModal({ onSuccess, onCancel }: AddLeaveModalProp
     })
 
     setDisabledDates(disabled)
-  }, [excludedWeekdays, holidays, positionCapacityDates])
+  }, [excludedWeekdays, holidays, positionCapacityDates, leaveYear])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -277,6 +278,7 @@ export default function AddLeaveModal({ onSuccess, onCancel }: AddLeaveModalProp
                   onChange={(s, e) => setFormData(prev => ({ ...prev, startDate: s || '', endDate: e || '' }))}
                   disabledDates={disabledDates}
                   minDate={new Date().toISOString().split('T')[0]}
+                  leaveYear={leaveYear}
                 />
               </div>
 

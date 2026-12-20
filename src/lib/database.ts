@@ -1,5 +1,6 @@
 import { db } from './db'
 import type { Profile, LeaveRequest, LeaveBalance, SystemSettings } from '@/types/database'
+import { getLeaveYear } from './leaveYear'
 
 // Profile operations
 export const profileService = {
@@ -191,7 +192,7 @@ export const leaveRequestService = {
 export const leaveBalanceService = {
   async getUserBalance(userId: string, year?: number): Promise<LeaveBalance | null> {
     try {
-      const currentYear = year || new Date().getFullYear()
+      const currentYear = year || await getLeaveYear()
 
       const result = await db.query(
         'SELECT * FROM leave_balances WHERE user_id = $1 AND year = $2',

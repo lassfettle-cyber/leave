@@ -8,6 +8,7 @@ type Props = {
   onChange: (startDate: string | undefined, endDate: string | undefined) => void
   disabledDates?: Set<string> | string[]
   minDate?: string // YYYY-MM-DD
+  leaveYear?: number
 }
 
 const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December']
@@ -30,7 +31,7 @@ function addDaysUTC(d: Date, days: number) {
 function isBefore(a: Date, b: Date) { return a.getTime() < b.getTime() }
 function isAfter(a: Date, b: Date) { return a.getTime() > b.getTime() }
 
-export default function DateRangePicker({ startDate, endDate, onChange, disabledDates, minDate }: Props) {
+export default function DateRangePicker({ startDate, endDate, onChange, disabledDates, minDate, leaveYear = 2027 }: Props) {
   const disabled = useMemo(() => {
     if (!disabledDates) return new Set<string>()
     return new Set<string>(Array.isArray(disabledDates) ? disabledDates : Array.from(disabledDates))
@@ -40,12 +41,25 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
   const min = useMemo(() => minDate || todayStr, [minDate, todayStr])
 
   const [cursor, setCursor] = useState(() => {
-    const base = startDate ? new Date(startDate) : new Date(2026, 0, 1) // Default to Jan 1, 2026
-    // Limit to 2026
-    const year = base.getUTCFullYear() === 2026 ? 2026 : 2026
-    const month = base.getUTCFullYear() === 2026 ? base.getUTCMonth() : 0 // Default to January if not 2026
+    const today = new Date()
+    const base = startDate
+      ? new Date(startDate)
+      : today.getFullYear() === leaveYear
+        ? today
+        : new Date(leaveYear, 0, 1)
+    const year = base.getUTCFullYear() === leaveYear ? leaveYear : leaveYear
+    const month = (startDate ? new Date(startDate).getUTCFullYear() : today.getFullYear()) === leaveYear
+      ? (startDate ? new Date(startDate).getUTCMonth() : today.getMonth())
+      : 0
     return { year, month }
   })
+
+  useEffect(() => {
+    setCursor((prev) => {
+      if (prev.year === leaveYear) return prev
+      return { year: leaveYear, month: 0 }
+    })
+  }, [leaveYear])
 
   const start = startDate ? toDateOnly(new Date(startDate)) : undefined
   const end = endDate ? toDateOnly(new Date(endDate)) : undefined
@@ -53,8 +67,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
 
   const isDisabled = (d: Date) => {
     const s = fmt(d)
-    // Disable dates outside 2026
-    if (d.getUTCFullYear() !== 2026) return true
+    if (d.getUTCFullYear() !== leaveYear) return true
     if (isBefore(d, minD)) return true
     return disabled.has(s)
   }
@@ -74,15 +87,12 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
       onChange(fmt(d), undefined)
       return
     }
-    // start set, end not set
     if (isBefore(d, start)) {
       onChange(fmt(d), undefined)
       return
     }
-    // ensure no disabled day in range
     if (rangeHasDisabled(start, d)) return
 
-    // Server will validate 14-day minimum for first application
     onChange(fmt(start), fmt(d))
   }
 
@@ -93,7 +103,6 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
     const prevMonthDays = prevMonthLast.getUTCDate()
     const startPrev = prevMonthDays - firstDow + 1
     const grid: Array<{ date: Date; inMonth: boolean }>[] = []
-    let cur = 0
     for (let r = 0; r < 6; r++) {
       const row: { date: Date; inMonth: boolean }[] = []
       for (let c = 0; c < 7; c++) {
@@ -109,7 +118,6 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
           inMonth = date.getUTCMonth() === cursor.month
         }
         row.push({ date, inMonth })
-        cur++
       }
       grid.push(row)
     }
@@ -130,13 +138,13 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
         <button
           type="button"
           className="px-2 py-1 rounded border hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={cursor.year === 2026 && cursor.month === 0}
+          disabled={cursor.year === leaveYear && cursor.month === 0}
           onClick={() => {
             const m = cursor.month - 1
-            if (m < 0 && cursor.year === 2026) return // Don't go before Jan 2026
+            if (m < 0 && cursor.year === leaveYear) return
             const y = m < 0 ? cursor.year - 1 : cursor.year
             const nm = (m + 12) % 12
-            if (y < 2026) return // Don't go before 2026
+            if (y < leaveYear) return
             setCursor({ year: y, month: nm })
           }}
         >‹</button>
@@ -144,13 +152,13 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
         <button
           type="button"
           className="px-2 py-1 rounded border hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={cursor.year === 2026 && cursor.month === 11}
+          disabled={cursor.year === leaveYear && cursor.month === 11}
           onClick={() => {
             const m = cursor.month + 1
-            if (m > 11 && cursor.year === 2026) return // Don't go after Dec 2026
+            if (m > 11 && cursor.year === leaveYear) return
             const y = m > 11 ? cursor.year + 1 : cursor.year
             const nm = m % 12
-            if (y > 2026) return // Don't go after 2026
+            if (y > leaveYear) return
             setCursor({ year: y, month: nm })
           }}
         >›</button>
@@ -205,4 +213,3 @@ export default function DateRangePicker({ startDate, endDate, onChange, disabled
     </div>
   )
 }
-

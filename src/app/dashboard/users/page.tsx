@@ -38,6 +38,7 @@ export default function UserManagementPage() {
   const [allocationDays, setAllocationDays] = useState<number>(25)
   const [showUserInfo, setShowUserInfo] = useState(false)
   const [infoUser, setInfoUser] = useState<Profile | null>(null)
+  const [leaveYear, setLeaveYear] = useState(2027)
 
 
 
@@ -57,9 +58,10 @@ export default function UserManagementPage() {
       }
 
       // Load users and invites
-      const [usersRes, invitesRes] = await Promise.all([
+      const [usersRes, invitesRes, settingsRes] = await Promise.all([
         fetch('/api/users', { headers }),
-        fetch('/api/invites', { headers })
+        fetch('/api/invites', { headers }),
+        fetch('/api/settings/leave', { headers })
       ])
 
       if (usersRes.ok) {
@@ -70,6 +72,11 @@ export default function UserManagementPage() {
       if (invitesRes.ok) {
         const result = await invitesRes.json()
         if (result.success) setInvites(result.data)
+      }
+
+      if (settingsRes.ok) {
+        const result = await settingsRes.json()
+        if (result.success) setLeaveYear(result.settings?.leave_year || 2027)
       }
     } catch (error) {
       console.error('Error loading data:', error)
@@ -744,12 +751,12 @@ export default function UserManagementPage() {
                   <input
                     type="date"
                     name="leave_cycle_start"
-                    value="2026-01-01"
+                    value={`${leaveYear}-01-01`}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
                     disabled
                     readOnly
                   />
-                  <p className="text-xs text-gray-500 mt-1">All employees: Jan 1, 2026 - Dec 31, 2026</p>
+                  <p className="text-xs text-gray-500 mt-1">All employees: Jan 1, {leaveYear} - Dec 31, {leaveYear}</p>
                 </div>
                 <div className="flex justify-end space-x-3 pt-4">
                   <button
@@ -906,7 +913,7 @@ export default function UserManagementPage() {
             <div className="mt-3">
               <h3 className="text-lg font-medium text-gray-900 mb-2">Add Leave Allocation</h3>
               <p className="text-sm text-gray-600 mb-4">
-                {allocationUser.first_name} {allocationUser.last_name} — {new Date().getFullYear()}
+                {allocationUser.first_name} {allocationUser.last_name} — {leaveYear}
               </p>
               <form onSubmit={handleAllocationSubmit} className="space-y-4">
                 <div>
@@ -937,7 +944,7 @@ export default function UserManagementPage() {
                   </button>
                 </div>
               </form>
-              <p className="mt-2 text-xs text-gray-500">Note: This only works if an allocation for the current year does not already exist.</p>
+              <p className="mt-2 text-xs text-gray-500">Note: This only works if an allocation for {leaveYear} does not already exist.</p>
             </div>
           </div>
         </div>

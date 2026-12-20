@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { prepareLeaveYear } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     // Verify JWT token
     const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; email: string }
     
-    // Get dashboard statistics
+    const leaveYear = await prepareLeaveYear()
     const [pendingCount, approvedThisMonth, totalEmployees, totalLeaveDays] = await Promise.all([
       // Pending requests count
       db.query('SELECT COUNT(*) as count FROM leave_requests WHERE status = $1', ['pending']),
@@ -40,8 +41,8 @@ export async function GET(request: NextRequest) {
       db.query(`
         SELECT COALESCE(SUM(days_allocated - days_used), 0) as total 
         FROM leave_balances 
-        WHERE year = EXTRACT(YEAR FROM CURRENT_DATE)
-      `)
+        WHERE year = $1
+      `, [leaveYear])
     ])
     
     return NextResponse.json({

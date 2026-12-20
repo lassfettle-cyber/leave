@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { db } from '@/lib/db'
+import { prepareLeaveYear, yearFromDateValue } from '@/lib/leaveYear'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'
 
@@ -39,11 +40,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Start date must be before or equal to end date' }, { status: 400 })
     }
 
-    // Enforce 2026 calendar year only
-    const startYear = start.getFullYear()
-    const endYear = end.getFullYear()
-    if (startYear !== 2026 || endYear !== 2026) {
-      return NextResponse.json({ error: 'Leave requests are only allowed for the year 2026' }, { status: 400 })
+    const leaveYear = await prepareLeaveYear()
+    const startYear = yearFromDateValue(startDate)
+    const endYear = yearFromDateValue(endDate)
+    if (startYear !== leaveYear || endYear !== leaveYear) {
+      return NextResponse.json({ error: `Leave requests are only allowed for the year ${leaveYear}` }, { status: 400 })
     }
 
     // Check if user exists and get position
@@ -74,11 +75,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Leave request must include at least one working day' }, { status: 400 })
     }
 
-    // Check user's leave balance
-    const currentYear = new Date().getFullYear()
     const balanceRes = await db.query(
       'SELECT days_allocated, days_used FROM leave_balances WHERE user_id = $1 AND year = $2',
-      [userId, currentYear]
+      [userId, leaveYear]
     )
 
     if (balanceRes.rows.length === 0) {
@@ -155,7 +154,7 @@ export async function POST(request: NextRequest) {
     // Update leave balance
     await db.query(
       'UPDATE leave_balances SET days_used = days_used + $1, updated_at = NOW() WHERE user_id = $2 AND year = $3',
-      [workingDays, userId, currentYear]
+      [workingDays, userId, leaveYear]
     )
 
     const leaveRequest = result.rows[0]

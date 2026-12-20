@@ -10,7 +10,7 @@ type Holiday = {
 
 type SettingsResponse = {
   success: boolean
-  settings: { id: number; excluded_weekdays: number[] }
+  settings: { id: number; excluded_weekdays: number[]; leave_year: number }
   holidays: Holiday[]
 }
 
@@ -26,9 +26,23 @@ export default function AdminSettingsPage() {
 
   const [excluded, setExcluded] = useState<number[]>([])
   const [holidays, setHolidays] = useState<Holiday[]>([])
+  const [leaveYear, setLeaveYear] = useState(2027)
+  const [savingYear, setSavingYear] = useState(false)
 
   const [newHolidayDate, setNewHolidayDate] = useState('')
   const [newHolidayName, setNewHolidayName] = useState('')
+
+  const yearOptions = useMemo(() => {
+    const years = new Set<number>()
+    for (let year = 2024; year <= 2032; year++) years.add(year)
+    years.add(leaveYear)
+    return Array.from(years).sort((a, b) => a - b)
+  }, [leaveYear])
+
+  const holidaysForYear = useMemo(
+    () => holidays.filter((h) => String(h.holiday_date).slice(0, 4) === String(leaveYear)),
+    [holidays, leaveYear]
+  )
 
   const token = useMemo(() => (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null), [])
 
@@ -46,6 +60,7 @@ export default function AdminSettingsPage() {
         }
         setExcluded(data.settings?.excluded_weekdays || [])
         setHolidays(data.holidays || [])
+        setLeaveYear(data.settings?.leave_year || 2027)
       } catch (e: any) {
         setError(e.message || 'Failed to load settings')
       } finally {
@@ -57,6 +72,30 @@ export default function AdminSettingsPage() {
 
   const toggleWeekday = (idx: number) => {
     setExcluded(prev => prev.includes(idx) ? prev.filter(d => d !== idx) : [...prev, idx])
+  }
+
+  const saveLeaveYear = async () => {
+    try {
+      setSavingYear(true)
+      setError('')
+      setSuccess('')
+      const res = await fetch('/api/settings/leave', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ leave_year: leaveYear })
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to save leave year')
+      setLeaveYear(data.settings?.leave_year || leaveYear)
+      setSuccess(`Leave year set to ${data.settings?.leave_year || leaveYear}`)
+    } catch (e: any) {
+      setError(e.message || 'Failed to save leave year')
+    } finally {
+      setSavingYear(false)
+    }
   }
 
   const saveExcluded = async () => {
@@ -141,6 +180,37 @@ export default function AdminSettingsPage() {
       {success && <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded">{success}</div>}
 
       <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Leave Year</h2>
+        <p className="text-sm text-gray-600">
+          Select the active leave year. Calendars, leave requests, and balances will use this year.
+          Employees without an allocation for the selected year receive the previous year&apos;s allocation.
+        </p>
+        <div className="flex flex-col sm:flex-row items-start sm:items-end gap-3">
+          <div>
+            <label htmlFor="leave-year" className="block text-sm font-medium text-gray-700 mb-1">Year</label>
+            <select
+              id="leave-year"
+              value={leaveYear}
+              onChange={(e) => setLeaveYear(parseInt(e.target.value, 10))}
+              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {yearOptions.map((year) => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </select>
+          </div>
+          <button
+            onClick={saveLeaveYear}
+            disabled={savingYear}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60"
+          >
+            {savingYear ? 'Saving...' : 'Save Leave Year'}
+          </button>
+        </div>
+        <p className="text-xs text-gray-500">Active cycle: Jan 1, {leaveYear} - Dec 31, {leaveYear}</p>
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">Excluded Weekdays</h2>
         <p className="text-sm text-gray-600">Days selected here will not count towards leave days.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -176,6 +246,8 @@ export default function AdminSettingsPage() {
             <input
               type="date"
               value={newHolidayDate}
+              min={`${leaveYear}-01-01`}
+              max={`${leaveYear}-12-31`}
               onChange={(e) => setNewHolidayDate(e.target.value)}
               className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
@@ -204,12 +276,12 @@ export default function AdminSettingsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 bg-white">
-              {holidays.length === 0 && (
+              {holidaysForYear.length === 0 && (
                 <tr>
-                  <td className="px-4 py-3 text-sm text-gray-600" colSpan={3}>No holidays</td>
+                  <td className="px-4 py-3 text-sm text-gray-600" colSpan={3}>No holidays for {leaveYear}</td>
                 </tr>
               )}
-              {holidays.map(h => (
+              {holidaysForYear.map(h => (
                 <tr key={h.id}>
                   <td className="px-4 py-3 text-sm">{h.holiday_date}</td>
                   <td className="px-4 py-3 text-sm">{h.name}</td>
